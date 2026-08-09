@@ -49,13 +49,13 @@ class DemoAnalyzer(Analyzer):
             priority, risk = Priority.LOW, 28
 
         policies = list(session.scalars(select(Policy)))
-        citations = rank_policies(
-            f"{category.value} {redacted}",
+        policy_evidence = rank_policies(
+            redacted,
             policies,
             category=category.value,
             language=case.language,
         )
-        confidence = min(0.96, 0.62 + (scores[category] * 0.04) + (0.04 if citations else 0))
+        confidence = min(0.96, 0.62 + (scores[category] * 0.04) + (0.04 if policy_evidence else 0))
         clean_description = redacted.split(". ", 1)[-1]
         summary = clean_description[:280].strip()
         if len(clean_description) > 280:
@@ -81,6 +81,6 @@ class DemoAnalyzer(Analyzer):
             confidence=round(confidence, 2),
             rationale=rationale,
             recommended_action=action_by_category[category],
-            citations=citations,
+            policy_evidence=policy_evidence,
             redactions=redactions,
         )

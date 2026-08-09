@@ -8,9 +8,9 @@ SignalDesk assumes request text and external-provider output are untrusted. It p
 
 ### Before external analysis
 
-- Email addresses, phone numbers, and payment-card-like sequences are replaced with typed placeholders.
-- Redaction runs on both the description and requester name.
-- Only bounded local policy excerpts are sent as grounding context.
+- Email addresses, phone numbers, payment-card-like sequences, and supported ID-number patterns are replaced with typed placeholders.
+- Redaction runs on the title and description; requester identity is not included in the external request.
+- One bounded JSON array of locally authored policy evidence is sent as context. Each object includes source ID, title, source language, full-source SHA-256, exact excerpt, and retrieval score.
 - System instructions explicitly delimit request and policy data from instructions.
 
 Pattern matching can miss names, addresses, account identifiers, and unusual formats. Production use would require organization-specific DLP or NER, field minimization, retention rules, and provider data-processing agreements.
@@ -21,13 +21,13 @@ Pattern matching can miss names, addresses, account identifiers, and unusual for
 - Unknown fields are rejected.
 - String lengths and enum values are bounded.
 - Priority must match an explicit risk-score band.
-- Citation identifiers come from local retrieval, not provider-generated policy references.
+- The provider schema cannot return policy evidence. The application persists and displays the same locally retrieved evidence objects sent as input, without recomputing them from provider output.
 - Upstream errors become generic `503` responses. Tokens and raw provider bodies are not returned.
 - Retry count and timeout are bounded.
 
 ## Human authority
 
-Analysis creates recommendations only. Separate decision endpoints require an actor and note. Reviewers can approve, reject, or override category and priority. No downstream operational action is executed.
+Analysis creates recommendations only. Separate decision endpoints require an actor and a trimmed note of at least eight characters. Reviewers can approve, reject, or make an actual category/priority change; same-value overrides are rejected. No downstream operational action is executed.
 
 ## Browser boundary
 
@@ -67,4 +67,4 @@ This mechanism is **tamper-evident**, not immutable. A privileged operator could
 
 ## Security verification
 
-Backend tests cover PII replacement, provider schema failures, safe missing-key handling, WebSocket origin rejection, hash-chain verification, tampering detection, missing-history detection, and ORM append-only protection. When green, the CI Compose job exercises bilingual decisions, citations, WebSockets, and audit-chain verification against PostgreSQL.
+Backend tests cover PII replacement, exact bilingual provider-input evidence preservation, provider schema failures, safe missing-key handling, retries/timeouts, client cleanup, reviewer validation, WebSocket origin rejection, hash-chain verification, tampering detection, missing-history detection, and ORM append-only protection. The authored 24-case command exits nonzero on any mismatch. When green, the CI Compose job exercises bilingual decisions, exact policy source evidence, WebSockets, and audit-chain verification against PostgreSQL.

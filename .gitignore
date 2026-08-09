@@ -37,6 +37,7 @@ desktop.ini
 *.log
 tmp/
 temp/
+.test-tmp/
 *.tmp
 
 # Local deployment state

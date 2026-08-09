@@ -50,7 +50,8 @@ class Analysis(Base):
     confidence: Mapped[float] = mapped_column(Float)
     rationale: Mapped[str] = mapped_column(Text)
     recommended_action: Mapped[str] = mapped_column(Text)
-    citations_json: Mapped[str] = mapped_column(Text, default="[]")
+    legacy_citations_json: Mapped[str] = mapped_column(Text, default="[]")
+    policy_evidence_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]")
     redactions_json: Mapped[str] = mapped_column(Text, default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 

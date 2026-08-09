@@ -2,11 +2,12 @@
   "evaluation": "SignalDesk deterministic demo triage",
   "dataset": "cases.jsonl",
   "case_count": 24,
+  "gate_passed": true,
   "metrics": {
     "category_accuracy": 1.0,
     "priority_accuracy": 1.0,
     "joint_accuracy": 1.0,
-    "policy_top1_accuracy": 1.0,
+    "policy_top1_exact_accuracy": 1.0,
     "redaction_accuracy": 1.0
   },
   "by_language": {
@@ -15,7 +16,7 @@
       "category_accuracy": 1.0,
       "priority_accuracy": 1.0,
       "joint_accuracy": 1.0,
-      "policy_top1_accuracy": 1.0,
+      "policy_top1_exact_accuracy": 1.0,
       "redaction_accuracy": 1.0
     },
     "ar": {
@@ -23,7 +24,7 @@
       "category_accuracy": 1.0,
       "priority_accuracy": 1.0,
       "joint_accuracy": 1.0,
-      "policy_top1_accuracy": 1.0,
+      "policy_top1_exact_accuracy": 1.0,
       "redaction_accuracy": 1.0
     }
   },

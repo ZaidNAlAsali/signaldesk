@@ -56,7 +56,10 @@ def main() -> None:
     with Session(engine) as session:
         seed_policies(session, settings.policy_dir)
         analyzer = OpenAIAnalyzer(settings)
-        results = [analyzer.analyze(case, session) for case in fixtures]
+        try:
+            results = [analyzer.analyze(case, session) for case in fixtures]
+        finally:
+            analyzer.close()
 
     report = {
         "verified_at_utc": datetime.now(UTC).isoformat(),
@@ -72,7 +75,9 @@ def main() -> None:
                 "risk_score": result.risk_score,
                 "confidence": result.confidence,
                 "provider": result.provider,
-                "top_policy": result.citations[0].policy_slug if result.citations else None,
+                "top_policy_evidence": (
+                    result.policy_evidence[0].source_id if result.policy_evidence else None
+                ),
             }
             for case, result in zip(fixtures, results, strict=True)
         ],

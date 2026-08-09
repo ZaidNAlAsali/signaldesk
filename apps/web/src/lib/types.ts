@@ -2,11 +2,13 @@ export type Priority = "critical" | "high" | "medium" | "low";
 export type CaseStatus = "new" | "analyzed" | "approved" | "overridden" | "rejected";
 export type Category = "incident" | "access" | "procurement" | "compliance" | "service" | "other";
 
-export interface Citation {
-  policy_slug: string;
-  policy_title: string;
+export interface PolicyEvidence {
+  source_id: string;
+  source_title: string;
+  source_language: "en" | "ar";
+  source_content_sha256: string;
   excerpt: string;
-  score: number;
+  retrieval_score: number;
 }
 
 export interface Redaction {
@@ -25,7 +27,7 @@ export interface Analysis {
   confidence: number;
   rationale: string;
   recommended_action: string;
-  citations: Citation[];
+  policy_evidence: PolicyEvidence[];
   redactions: Redaction[];
   created_at: string;
 }

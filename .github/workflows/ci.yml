@@ -39,8 +39,8 @@ jobs:
           uv run alembic downgrade base
       - name: Audit Python dependencies
         run: uv run pip-audit
-      - name: Deterministic evaluation
-        run: uv run python -m scripts.evaluate
+      - name: Deterministic 24-case regression gate
+        run: uv run python -m scripts.evaluate --dataset eval/cases.jsonl
 
   frontend:
     runs-on: ubuntu-latest
