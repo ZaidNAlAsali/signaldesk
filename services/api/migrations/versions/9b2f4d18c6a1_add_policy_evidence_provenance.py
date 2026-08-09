@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "9b2f4d18c6a1"  # pragma: allowlist secret
-down_revision: str | Sequence[str] | None = "3fd3579beb7a"
+down_revision: str | Sequence[str] | None = "3fd3579beb7a"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

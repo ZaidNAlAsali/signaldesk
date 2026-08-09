@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "c7a1e5d4f2b9"  # pragma: allowlist secret
-down_revision: str | Sequence[str] | None = "9b2f4d18c6a1"
+down_revision: str | Sequence[str] | None = "9b2f4d18c6a1"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
