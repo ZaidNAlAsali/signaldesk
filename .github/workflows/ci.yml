@@ -112,7 +112,11 @@ jobs:
           python - <<'PY'
           import json
           data = json.load(open('secrets.baseline'))
-          findings = sum(len(items) for items in data.get('results', {}).values())
+          results = data.get('results', {})
+          findings = sum(len(items) for items in results.values())
           print(f"detected_secret_findings={findings}")
+          for path, items in sorted(results.items()):
+              for item in items:
+                  print(f"  {path}:{item.get('line_number')} [{item.get('type')}] {item.get('secret', '')[:80]!r}")
           raise SystemExit(1 if findings else 0)
           PY
