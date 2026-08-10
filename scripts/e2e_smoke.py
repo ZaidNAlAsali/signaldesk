@@ -76,7 +76,8 @@ def main() -> None:
     english_analysis = request("POST", f"/api/cases/{english['id']}/analyze")
     assert english_analysis["category"] == "incident", english_analysis
     assert english_analysis["priority"] in {"critical", "high"}, english_analysis
-    assert english_analysis["citations"][0]["policy_slug"].startswith("incident__en"), english_analysis
+    assert english_analysis["policy_evidence"][0]["source_id"] == "incident__en__response", english_analysis
+    assert english_analysis["policy_evidence"][0]["source_language"] == "en", english_analysis
     request(
         "POST",
         f"/api/cases/{english['id']}/decision",
@@ -92,7 +93,8 @@ def main() -> None:
     )
     arabic_analysis = request("POST", f"/api/cases/{arabic['id']}/analyze")
     assert arabic_analysis["category"] == "access", arabic_analysis
-    assert arabic_analysis["citations"][0]["policy_slug"].startswith("access__ar"), arabic_analysis
+    assert arabic_analysis["policy_evidence"][0]["source_id"] == "access__ar__least-privilege", arabic_analysis
+    assert arabic_analysis["policy_evidence"][0]["source_language"] == "ar", arabic_analysis
     request(
         "POST",
         f"/api/cases/{arabic['id']}/decision",

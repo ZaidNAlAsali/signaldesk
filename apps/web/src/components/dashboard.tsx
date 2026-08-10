@@ -42,7 +42,7 @@ import type {
   OpsCase,
   Priority,
 } from "@/lib/types";
-import { categoryLabels, formatDate, priorityMeta, statusMeta, titleCase } from "@/lib/ui";
+import { categoryLabels, formatDate, languageAttributes, priorityMeta, statusMeta, titleCase } from "@/lib/ui";
 
 const EMPTY_ANALYTICS: Analytics = {
   total: 0,
@@ -96,9 +96,9 @@ function QueueRow({ item, selected, onSelect }: { item: OpsCase; selected: boole
           <code>{item.reference}</code>
           <span className={status.className}>{status.label}</span>
         </span>
-        <strong dir={item.language === "ar" ? "rtl" : "ltr"}>{item.title}</strong>
+        <strong {...languageAttributes(item.title, item.language)}>{item.title}</strong>
         <span className="queue-meta">
-          <span>{item.requester}</span>
+          <span {...languageAttributes(item.requester, item.language)}>{item.requester}</span>
           <span>{formatDate(item.updated_at)}</span>
         </span>
       </span>
@@ -161,6 +161,11 @@ function CaseWorkspace({
   const [overridePriority, setOverridePriority] = useState<Priority>(item.priority ?? "medium");
   const [overrideCategory, setOverrideCategory] = useState<Category>(item.category ?? "other");
   const isPending = busy !== null;
+  const isExternalAnalysis = analysis?.provider !== "demo-rules";
+  const noteIsMeaningful = note.trim().length >= 8;
+  const overrideChangesAnalysis = Boolean(
+    analysis && (overrideCategory !== analysis.category || overridePriority !== analysis.priority),
+  );
 
   return (
     <section className="workspace-panel" aria-labelledby="case-title">
@@ -170,9 +175,9 @@ function CaseWorkspace({
             <code>{item.reference}</code>
             <span className={statusMeta[item.status].className}>{statusMeta[item.status].label}</span>
           </div>
-          <h2 id="case-title" dir={item.language === "ar" ? "rtl" : "ltr"}>{item.title}</h2>
+          <h2 id="case-title" {...languageAttributes(item.title, item.language)}>{item.title}</h2>
           <p className="workspace-requester">
-            Submitted by <strong>{item.requester}</strong> · {formatDate(item.created_at)}
+            Submitted by <strong {...languageAttributes(item.requester, item.language)}>{item.requester}</strong> · {formatDate(item.created_at)}
           </p>
         </div>
         {analysis ? <RiskMeter score={analysis.risk_score} /> : <div className="untriaged-orb"><Radar size={24} /><span>Awaiting<br />analysis</span></div>}
@@ -187,7 +192,7 @@ function CaseWorkspace({
             </div>
             <span className="language-pill"><Languages size={14} />{item.language.toUpperCase()}</span>
           </div>
-          <p dir={item.language === "ar" ? "rtl" : "ltr"} className={item.language === "ar" ? "arabic-copy" : ""}>
+          <p {...languageAttributes(item.description, item.language)} className={item.language === "ar" ? "arabic-copy" : ""}>
             {item.description}
           </p>
         </article>
@@ -233,15 +238,15 @@ function CaseWorkspace({
 
               <div className="analysis-copy">
                 <span className="field-label">Summary</span>
-                <p>{analysis.summary}</p>
+                <p {...languageAttributes(analysis.summary, item.language)}>{analysis.summary}</p>
               </div>
               <div className="analysis-copy">
                 <span className="field-label">Rationale</span>
-                <p>{analysis.rationale}</p>
+                <p {...languageAttributes(analysis.rationale, item.language)}>{analysis.rationale}</p>
               </div>
               <div className="recommended-action">
                 <ArrowRight size={18} />
-                <div><span className="field-label">Recommended next action</span><p>{analysis.recommended_action}</p></div>
+                <div><span className="field-label">Recommended next action</span><p {...languageAttributes(analysis.recommended_action, item.language)}>{analysis.recommended_action}</p></div>
               </div>
 
               {!!analysis.redactions.length && (
@@ -254,20 +259,32 @@ function CaseWorkspace({
 
             <article className="policy-card" id="policies">
               <div className="section-heading compact-heading">
-                <div><span className="section-kicker">Policy grounding</span><h3>Cited controls</h3></div>
+                <div>
+                  <span className="section-kicker">{isExternalAnalysis ? "External analysis input" : "Local retrieval"}</span>
+                  <h3>{isExternalAnalysis ? "Policy evidence supplied" : "Policy evidence retained"}</h3>
+                </div>
                 <ShieldCheck size={21} />
               </div>
-              {analysis.citations.length ? (
-                <div className="citation-list">
-                  {analysis.citations.map((citation) => (
-                    <div className="citation" key={citation.policy_slug}>
+              {analysis.policy_evidence.length ? (
+                <div className="evidence-list">
+                  {analysis.policy_evidence.map((evidence) => (
+                    <div className="evidence-item" key={`${evidence.source_id}:${evidence.source_content_sha256}`}>
                       <FileText size={17} />
-                      <div><strong>{citation.policy_title}</strong><p>{citation.excerpt}</p></div>
-                      <span>{citation.score.toFixed(1)}</span>
+                      <div>
+                        <strong dir={evidence.source_language === "ar" ? "rtl" : "ltr"} lang={evidence.source_language}>{evidence.source_title}</strong>
+                        <p dir={evidence.source_language === "ar" ? "rtl" : "ltr"} lang={evidence.source_language}>{evidence.excerpt}</p>
+                        <small className="evidence-source">
+                          <code>{evidence.source_id}</code>
+                          <span>{evidence.source_language.toUpperCase()}</span>
+                          <span>SHA-256</span>
+                          <code>{evidence.source_content_sha256}</code>
+                        </small>
+                      </div>
+                      <span aria-label={`Retrieval score ${evidence.retrieval_score.toFixed(1)}`}>{evidence.retrieval_score.toFixed(1)}</span>
                     </div>
                   ))}
                 </div>
-              ) : <p className="muted-copy">No policy passage cleared the relevance threshold.</p>}
+              ) : <p className="muted-copy">No local policy evidence was retained for this analysis.</p>}
             </article>
 
             {item.status === "analyzed" ? (
@@ -278,13 +295,13 @@ function CaseWorkspace({
                 </div>
                 <label className="note-field">
                   <span>Decision note</span>
-                  <textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Record what you verified or changed..." />
+                  <textarea required minLength={8} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Record what you verified or changed..." />
                 </label>
                 <div className="decision-actions">
-                  <button className="approve-button" disabled={isPending} onClick={() => void onDecide({ action: "approve", actor: "Demo reviewer", note })} type="button">
+                  <button className="approve-button" disabled={isPending || !noteIsMeaningful} onClick={() => void onDecide({ action: "approve", actor: "Demo reviewer", note })} type="button">
                     <Check size={17} />Approve
                   </button>
-                  <button className="reject-button" disabled={isPending} onClick={() => void onDecide({ action: "reject", actor: "Demo reviewer", note })} type="button">
+                  <button className="reject-button" disabled={isPending || !noteIsMeaningful} onClick={() => void onDecide({ action: "reject", actor: "Demo reviewer", note })} type="button">
                     <X size={17} />Reject
                   </button>
                 </div>
@@ -297,7 +314,7 @@ function CaseWorkspace({
                     <select aria-label="Override priority" value={overridePriority} onChange={(event) => setOverridePriority(event.target.value as Priority)}>
                       {priorityOrder.map((priority) => <option value={priority} key={priority}>{priorityMeta[priority].label}</option>)}
                     </select>
-                    <button disabled={isPending} onClick={() => void onDecide({ action: "override", actor: "Demo reviewer", note, category: overrideCategory, priority: overridePriority })} type="button">
+                    <button disabled={isPending || !noteIsMeaningful || !overrideChangesAnalysis} onClick={() => void onDecide({ action: "override", actor: "Demo reviewer", note, category: overrideCategory, priority: overridePriority })} type="button">
                       Apply override
                     </button>
                   </div>
@@ -546,7 +563,7 @@ export function Dashboard() {
               <footer className="queue-footer"><span>{visibleCases.length} visible</span><span><Activity size={14} />Updated in real time</span></footer>
             </div>
 
-            {selected ? <CaseWorkspace key={selected.id} item={selected} audit={audit} auditVerification={auditVerification} busy={busy} onAnalyze={() => perform("analyze", () => api.analyzeCase(selected.id))} onDecide={(input) => perform(input.action, () => api.decideCase(selected.id, input))} /> : <section className="workspace-panel workspace-empty"><Radar size={32} /><h2>Select a request</h2><p>Choose an item from the queue to review its context, analysis, and audit history.</p></section>}
+            {selected ? <CaseWorkspace key={`${selected.id}:${selected.latest_analysis?.id ?? "new"}`} item={selected} audit={audit} auditVerification={auditVerification} busy={busy} onAnalyze={() => perform("analyze", () => api.analyzeCase(selected.id))} onDecide={(input) => perform(input.action, () => api.decideCase(selected.id, input))} /> : <section className="workspace-panel workspace-empty"><Radar size={32} /><h2>Select a request</h2><p>Choose an item from the queue to review its context, analysis, and audit history.</p></section>}
           </section>
 
           <footer className="product-footer"><span><SignalMark />SignalDesk</span><p>Context first · Evidence visible · People decide</p><code>v0.3.0</code></footer>

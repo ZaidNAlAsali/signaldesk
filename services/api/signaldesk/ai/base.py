@@ -14,3 +14,7 @@ class Analyzer(ABC):
     @abstractmethod
     def analyze(self, case: Case, session: Session) -> AnalysisResult:
         raise NotImplementedError
+
+    def close(self) -> None:
+        """Release provider resources when the analyzer owns any."""
+        return None

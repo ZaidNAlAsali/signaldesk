@@ -16,12 +16,12 @@ The repository deliberately avoids a separate vector database, task queue, or mi
 2. The repository appends `case.created` to the case's audit chain.
 3. The WebSocket manager broadcasts a case-created event.
 4. `POST /api/cases/{id}/analyze` loads policies from the relational store.
-5. The analyzer redacts email, phone, and payment-card patterns.
-6. Local retrieval scores policy sections using text overlap plus language and category preferences.
-7. Deterministic mode applies transparent rules. External mode sends only redacted text and bounded policy context to the configured endpoint.
-8. External JSON is validated against a strict schema and cross-field risk invariants.
-9. The analysis and redaction metadata are persisted, followed by `analysis.completed` in the hash chain.
-10. A reviewer approves, rejects, or overrides through the decision endpoint. The resulting decision and audit event commit in one transaction.
+5. The analyzer redacts supported email, phone, payment-card, and ID patterns from the title/description. External mode does not send requester identity.
+6. Deterministic mode applies transparent rules and then retrieves with the resulting category. External mode derives a local category hint from redacted text and retrieves before the provider call. Retrieval uses text overlap plus language/category preferences and never returns evidence from language bonus alone.
+7. Retrieval creates `policy_evidence` records containing stable source ID, source title, source language, full-source SHA-256, bounded excerpt, and retrieval score. Deterministic mode retains those records for reviewer context and confidence calculation; external mode serializes that one evidence array into provider input as untrusted JSON data.
+8. External JSON is untrusted and validated against a strict schema and cross-field risk invariants. The provider schema has no policy-evidence field.
+9. The application persists the exact evidence objects prepared before the external call; it never recomputes them from the provider-returned category. The analysis and redaction metadata are persisted, followed by `case.analyzed` in the hash chain.
+10. A reviewer supplies a meaningful note and approves, rejects, or makes an actual category/priority override through the decision endpoint. The resulting decision and audit event commit in one transaction.
 
 ## Provider boundary
 
@@ -30,11 +30,13 @@ The repository deliberately avoids a separate vector database, task queue, or mi
 - `DemoAnalyzer`: local deterministic classification and retrieval.
 - `OpenAIAnalyzer`: supports Responses API and OpenAI-compatible Chat Completions transports.
 
-The adapter owns endpoint details, retries, response extraction, schema validation, and safe exception translation. API routes do not parse provider-specific responses.
+The adapter owns endpoint details, bounded retries/timeouts, response extraction, schema validation, and safe exception translation. API routes do not parse provider-specific responses and close the adapter after every analysis attempt, including failures.
 
 ## Persistence and migrations
 
-SQLAlchemy models are the runtime persistence layer. Alembic owns versioned schema changes for the containerized deployment path. Compose runs migrations in a one-shot service before starting the API.
+SQLAlchemy models are the runtime persistence layer and Alembic owns schema creation and changes. With local `auto_create_schema` enabled, startup serializes preparation, upgrades versioned or empty databases normally, and recognizes only exact unversioned v0.3.0 or current-model schema fingerprints before stamping. Legacy schemas are stamped at the published baseline; exact current-model schemas are stamped only at the last schema-shape revision. Both then upgrade to head so later non-shape controls cannot be skipped. Partial or unknown schemas are left untouched and startup fails with a structural mismatch. Compose keeps automatic preparation disabled: its one-shot migration service must complete successfully before the API can start, avoiding competing service-start migrations.
+
+The provenance migration does not rewrite the published initial migration. Historical `citations_json` values cannot prove what was sent upstream, so they are retained as `legacy_citations_json` and are not exposed as policy evidence. The new `policy_evidence_json` field starts empty for existing analyses and is populated only by the new end-to-end evidence contract. A following idempotent PostgreSQL-only control migration creates or replaces the append-only trigger function and installs the trigger when absent; it repairs exact unversioned schemas without changing table shape and is a no-op on SQLite.
 
 Audit sequences have a unique `(case_id, sequence)` constraint. PostgreSQL workflow transitions and audit appends lock the case row, while the unique constraint remains a backstop. PostgreSQL provides the primary Compose verification path.
 
@@ -63,3 +65,4 @@ The server stores active WebSocket connections in-process. Clients send heartbea
 - **Pattern PII detection instead of NER:** reproducible and dependency-light, but incomplete for names, addresses, and contextual identifiers.
 - **Application hash chain instead of append-only infrastructure:** demonstrates detection and verification without claiming regulatory immutability.
 - **No authentication in the demo:** keeps scope focused on decision workflows. This is the largest gap before any real deployment.
+- **Focused bidirectional text support instead of full localization:** request, generated, requester, and evidence content receive language/direction metadata; English interface labels are unchanged.

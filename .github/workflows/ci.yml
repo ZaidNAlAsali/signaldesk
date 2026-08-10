@@ -39,8 +39,8 @@ jobs:
           uv run alembic downgrade base
       - name: Audit Python dependencies
         run: uv run pip-audit
-      - name: Deterministic evaluation
-        run: uv run python -m scripts.evaluate
+      - name: Deterministic 24-case regression gate
+        run: uv run python -m scripts.evaluate --dataset eval/cases.jsonl
 
   frontend:
     runs-on: ubuntu-latest
@@ -106,13 +106,17 @@ jobs:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v8.3.2
       - name: Scan repository for secrets
-        run: uvx detect-secrets scan --all-files --exclude-files 'package-lock.json|uv.lock|eval/results/.*' > secrets.baseline
+        run: uvx detect-secrets scan --all-files --exclude-files 'package-lock.json|uv.lock|eval/results/.*|\.git/.*|secrets.baseline' > secrets.baseline
       - name: Fail on detected secrets
         run: |
           python - <<'PY'
           import json
           data = json.load(open('secrets.baseline'))
-          findings = sum(len(items) for items in data.get('results', {}).values())
+          results = data.get('results', {})
+          findings = sum(len(items) for items in results.values())
           print(f"detected_secret_findings={findings}")
+          for path, items in sorted(results.items()):
+              for item in items:
+                  print(f"  {path}:{item.get('line_number')} [{item.get('type')}] {item.get('secret', '')[:80]!r}")
           raise SystemExit(1 if findings else 0)
           PY

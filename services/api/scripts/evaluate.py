@@ -22,6 +22,8 @@ def evaluate(dataset: Path) -> dict:
     analyzer = DemoAnalyzer()
     settings = Settings()
     rows = load_cases(dataset)
+    if not rows:
+        raise ValueError("Evaluation dataset must contain at least one authored case")
     totals = Counter()
     language = {"en": Counter(), "ar": Counter()}
     failures: list[dict] = []
@@ -39,10 +41,8 @@ def evaluate(dataset: Path) -> dict:
             result = analyzer.analyze(case, session)
             category_ok = result.category.value == row["expected_category"]
             priority_ok = result.priority.value == row["expected_priority"]
-            policy_ok = row["expected_category"] == "other" or (
-                bool(result.citations)
-                and result.citations[0].policy_slug.startswith(row["expected_category"])
-            )
+            actual_top_policy = result.policy_evidence[0].source_id if result.policy_evidence else None
+            policy_ok = actual_top_policy == row["expected_policy"]
             redaction_ok = not row.get("expected_redaction") or any(
                 item.kind == row["expected_redaction"] for item in result.redactions
             )
@@ -50,7 +50,7 @@ def evaluate(dataset: Path) -> dict:
                 "category_correct": category_ok,
                 "priority_correct": priority_ok,
                 "joint_correct": category_ok and priority_ok,
-                "policy_top1_correct": policy_ok,
+                "policy_top1_exact_correct": policy_ok,
                 "redaction_correct": redaction_ok,
             }.items():
                 totals[key] += int(ok)
@@ -62,14 +62,16 @@ def evaluate(dataset: Path) -> dict:
                         "expected": {
                             "category": row["expected_category"],
                             "priority": row["expected_priority"],
+                            "top_policy": row["expected_policy"],
                         },
                         "actual": {
                             "category": result.category.value,
                             "priority": result.priority.value,
-                            "top_policy": result.citations[0].policy_slug if result.citations else None,
+                            "top_policy": actual_top_policy,
                         },
                     }
                 )
+    engine.dispose()
 
     count = len(rows)
 
@@ -80,7 +82,7 @@ def evaluate(dataset: Path) -> dict:
                 "category_correct",
                 "priority_correct",
                 "joint_correct",
-                "policy_top1_correct",
+                "policy_top1_exact_correct",
                 "redaction_correct",
             )
         }
@@ -90,10 +92,12 @@ def evaluate(dataset: Path) -> dict:
         "evaluation": "SignalDesk deterministic demo triage",
         "dataset": dataset.name,
         "case_count": count,
+        "gate_passed": not failures,
         "metrics": metrics(totals, count),
         "by_language": {
             code: {"case_count": language_counts[code], **metrics(counter, language_counts[code])}
             for code, counter in language.items()
+            if language_counts[code]
         },
         "failures": failures,
         "limitations": [
@@ -114,6 +118,8 @@ def main() -> None:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(rendered + "\n", encoding="utf-8")
     print(rendered)
+    if not result["gate_passed"]:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

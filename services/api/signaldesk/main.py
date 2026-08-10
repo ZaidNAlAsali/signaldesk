@@ -10,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from .ai.base import ProviderError
 from .ai.factory import get_analyzer
 from .config import get_settings
-from .database import Base, SessionLocal, engine, get_session
+from .database import SessionLocal, engine, get_session
 from .events import manager
 from .models import AuditEvent, Case, Policy
 from .repository import (
@@ -23,6 +23,7 @@ from .repository import (
     save_analysis,
     verify_audit_chain,
 )
+from .schema import prepare_schema
 from .schemas import (
     AnalysisRead,
     AnalyticsRead,
@@ -44,7 +45,7 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     if settings.auto_create_schema:
-        Base.metadata.create_all(engine)
+        prepare_schema(engine)
     if settings.seed_demo_data:
         with SessionLocal() as session:
             seed_policies(session, settings.policy_dir)
@@ -133,13 +134,18 @@ async def analyze_case(case_id: str, session: Session = Depends(get_session)) ->
     case = get_case_or_404(session, case_id)
     if case.status not in {"new", "rejected"}:
         raise HTTPException(status_code=409, detail="Only new or rejected cases can be analyzed")
+    analyzer = None
     try:
-        result = await run_in_threadpool(get_analyzer(settings).analyze, case, session)
+        analyzer = get_analyzer(settings)
+        result = await run_in_threadpool(analyzer.analyze, case, session)
         analysis = save_analysis(session, case, result)
     except ProviderError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    finally:
+        if analyzer is not None:
+            await run_in_threadpool(analyzer.close)
     await manager.broadcast({"type": "case.analyzed", "case_id": case.id})
     return analysis_to_read(analysis)
 

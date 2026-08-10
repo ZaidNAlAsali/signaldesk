@@ -4,11 +4,11 @@
 
 [![CI](https://github.com/ZaidNAlAsali/signaldesk/actions/workflows/ci.yml/badge.svg)](https://github.com/ZaidNAlAsali/signaldesk/actions/workflows/ci.yml)
 
-SignalDesk turns English and Arabic operational requests into structured categories, priorities, risk scores, recommended actions, and policy citations. AI provides decision support; the demo requires an explicit approve, reject, or override step, but does not authenticate reviewer identity.
+SignalDesk turns English and Arabic operational requests into structured categories, priorities, risk scores, recommended actions, and locally retrieved policy evidence. AI provides decision support; the demo requires an explicit approve, reject, or override step, but does not authenticate reviewer identity.
 
 ## Interface gallery
 
-SignalDesk is designed as a human decision room rather than a generic analytics dashboard. The dispatch ledger keeps incoming work visible while the case dossier places the original request, model output, cited controls, reviewer decision, and audit evidence in one reading path. Screenshots use fictional demonstration requests and identities.
+SignalDesk is designed as a human decision room rather than a generic analytics dashboard. The dispatch ledger keeps incoming work visible while the case dossier places the original request, model output, locally retrieved policy evidence, reviewer decision, and audit evidence in one reading path. Screenshots use fictional demonstration requests and identities.
 
 ![SignalDesk bilingual decision room](docs/screenshots/signaldesk-dashboard.png)
 
@@ -22,7 +22,7 @@ SignalDesk is designed as a human decision room rather than a generic analytics 
 <details>
 <summary><strong>Arabic and mixed-direction review</strong></summary>
 
-![SignalDesk Arabic request with RTL content and bilingual policy grounding](docs/screenshots/signaldesk-arabic.png)
+![SignalDesk Arabic request with RTL content and Arabic policy evidence](docs/screenshots/signaldesk-arabic.png)
 
 </details>
 
@@ -45,10 +45,10 @@ SignalDesk is designed as a human decision room rather than a generic analytics 
 Operational requests often arrive through fragmented channels with inconsistent urgency and little traceability. SignalDesk demonstrates a safer internal-tooling pattern:
 
 1. Detect and redact common PII before analysis.
-2. Classify the request using deterministic local rules or a schema-constrained external provider.
-3. Retrieve relevant local policy passages in the request language.
-4. Present evidence and uncertainty to a human reviewer.
-5. Record every state transition in a per-case SHA-256 hash chain.
+2. In deterministic mode, classify with local rules and retrieve policy evidence using the resulting category.
+3. In external mode, derive a local retrieval hint, send the redacted request with one bounded policy-evidence array, and validate the provider's schema-constrained triage output.
+4. Retain source identity, language, content hash, exact excerpt, and retrieval score for human review.
+5. Require an explicit, noted human decision and record state transitions in a per-case SHA-256 hash chain.
 6. Push queue changes to connected clients through WebSockets.
 
 It is a portfolio system, not a production service or a substitute for legal, security, or operational judgment.
@@ -56,11 +56,11 @@ It is a portfolio system, not a production service or a substitute for legal, se
 ## Engineering highlights
 
 - **Full stack:** Next.js 16, React 19, TypeScript, FastAPI, Python, SQLAlchemy, and PostgreSQL.
-- **Bilingual:** English and Arabic intake, Arabic-aware policy retrieval, RTL content, and responsive layouts.
+- **Bilingual content handling:** English and Arabic intake, Arabic-aware policy retrieval, and direction/language attributes for request, generated, requester, and evidence text. Interface chrome remains English; this is not full localization.
 - **Two analysis modes:** credential-free deterministic mode and a validated OpenAI-compatible provider adapter.
-- **Provider safety:** PII redaction before egress, strict JSON schema responses, Pydantic validation, dependent risk checks, bounded retries, and safe errors.
+- **Provider safety:** title/description PII redaction before egress, strict JSON schema responses, Pydantic validation, dependent risk checks, bounded retries/timeouts, safe errors, and explicit HTTP-client cleanup.
 - **Human control:** explicit approve, reject, and override workflows. Analysis never executes an operational action.
-- **Policy evidence:** local citations include policy title, section, excerpt, language, and retrieval score.
+- **Policy evidence:** the application owns source ID, title, source language, full-source SHA-256, exact bounded excerpt, and retrieval score. External mode persists and displays the same evidence array sent to the provider; it does not accept evidence from provider output or recompute it from the returned category.
 - **Tamper evidence:** sequenced audit events store the previous hash and a canonical event hash. Verification identifies the first broken event.
 - **Real time:** WebSocket queue events with explicit origin validation and heartbeat handling.
 - **Delivery:** Alembic migrations, non-root Docker images, Docker Compose, health checks, GitHub Actions, dependency audits, and reproducible evaluation.
@@ -99,7 +99,7 @@ uv sync --frozen --all-groups
 uv run uvicorn signaldesk.main:app --reload
 ```
 
-The default configuration uses a local ignored SQLite database, deterministic analysis, and fictional seed data. API docs are available at <http://localhost:8000/docs>.
+The default configuration uses a local ignored SQLite database, deterministic analysis, and fictional seed data. On startup, the API prepares SQLite through Alembic: an empty database is migrated to head, an exact unversioned v0.3.0 quick-start schema is stamped at the published baseline and upgraded with its rows intact, and an exact unversioned current-model schema is stamped at the last schema-shape revision before later control migrations run. Unknown or partial unversioned schemas fail closed with a structural mismatch instead of being guessed. API docs are available at <http://localhost:8000/docs>.
 
 ### Web application
 
@@ -121,7 +121,7 @@ With both services running:
 uv run scripts/e2e_smoke.py
 ```
 
-The smoke test covers health/readiness, WebSockets, English analysis and approval, Arabic analysis and override, rejection, citations, and audit-chain verification.
+The smoke test covers health/readiness, WebSockets, English analysis and approval, Arabic analysis and override, rejection, exact policy source evidence, and audit-chain verification.
 
 ## Docker Compose with PostgreSQL
 
@@ -149,6 +149,8 @@ It is deliberately transparent and reproducible. Keyword rules assign category, 
 ### External provider mode
 
 The adapter supports either the OpenAI Responses API or an OpenAI-compatible Chat Completions endpoint.
+
+External mode sends a redacted title/description plus a bounded JSON array of locally retrieved `policy_evidence`; requester identity is not sent. Provider output is untrusted and can supply only the schema-constrained triage fields. The exact pre-provider evidence array is retained for persistence and display, even when the provider returns a different category.
 
 OpenAI Responses example:
 
@@ -182,7 +184,7 @@ All backend environment variables use the `SIGNALDESK_` prefix.
 |---|---|---|
 | `SIGNALDESK_AI_PROVIDER` | `demo` | `demo` or `openai` |
 | `SIGNALDESK_DATABASE_URL` | `sqlite:///./signaldesk.db` | SQLAlchemy database URL |
-| `SIGNALDESK_AUTO_CREATE_SCHEMA` | `true` | Local convenience only; Compose uses Alembic |
+| `SIGNALDESK_AUTO_CREATE_SCHEMA` | `true` | Run safe Alembic-backed local schema preparation; Compose sets this to `false` |
 | `SIGNALDESK_SEED_DEMO_DATA` | `true` | Seed fictional policies and cases |
 | `SIGNALDESK_CORS_ORIGINS` | localhost origins | Explicit browser origins |
 | `SIGNALDESK_OPENAI_API_MODE` | `responses` | `responses` or `chat_completions` |
@@ -234,7 +236,7 @@ cd services/api
 uv run python -m scripts.evaluate --output eval/results/demo-evaluation.json
 ```
 
-Current committed result: **24/24 authored cases pass** across category, priority, top policy, and expected redaction checks, including 14 English and 10 Arabic cases. This is a regression suite constructed around documented behavior. It is not a statistical estimate of production accuracy.
+Current committed result: **24/24 authored cases pass** across category, priority, exact top-policy source ID, and expected redaction checks, including 14 English and 10 Arabic cases. The command exits nonzero if any authored expectation fails, so the CI step is a regression gate rather than a report-only run. This is a regression suite constructed around documented behavior. It is not a statistical estimate of production accuracy.
 
 Reproduce the local deterministic benchmark:
 
@@ -246,8 +248,9 @@ Latest measured median on the development laptop: **917.64 operations/second**, 
 
 ## Security model
 
-- Request text and requester names are redacted before external-provider transmission.
+- Email, phone, payment-card, and supported ID patterns are redacted from the title/description before external-provider transmission; requester identity is omitted from that request.
 - Provider output is untrusted and must satisfy strict schemas and semantic risk bands.
+- Displayed external-mode policy evidence is application-authored and field-for-field identical to the evidence sent as provider input; provider output cannot add or replace it.
 - CORS origins, methods, and headers are explicit.
 - WebSocket origins are validated.
 - Application errors do not echo credentials or raw upstream responses.
@@ -262,6 +265,8 @@ This demo has no authentication or role-based authorization and must not be expo
 - No authentication, RBAC, tenant isolation, or production secrets manager.
 - PII detection is pattern-based and cannot guarantee complete de-identification.
 - Local keyword retrieval is intentionally small and not a semantic search system.
+- Direction and language metadata cover supported content fields, but the interface is not fully localized.
+- Analyses created before the provenance migration expose no `policy_evidence`; their legacy citation JSON is retained in storage but cannot honestly establish the exact provider input.
 - Audit hashes detect modification but do not prevent a privileged database administrator from rewriting the chain.
 - The external-provider smoke set is tiny and synthetic.
 - SQLite is for local development and tests; PostgreSQL is the Compose deployment target.

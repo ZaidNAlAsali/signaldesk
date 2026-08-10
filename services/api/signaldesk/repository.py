@@ -131,7 +131,7 @@ def analysis_to_read(analysis: Analysis) -> AnalysisRead:
         confidence=analysis.confidence,
         rationale=analysis.rationale,
         recommended_action=analysis.recommended_action,
-        citations=json.loads(analysis.citations_json),
+        policy_evidence=json.loads(analysis.policy_evidence_json),
         redactions=json.loads(analysis.redactions_json),
         created_at=analysis.created_at,
     )
@@ -173,7 +173,9 @@ def save_analysis(session: Session, case: Case, result: AnalysisResult) -> Analy
         confidence=result.confidence,
         rationale=result.rationale,
         recommended_action=result.recommended_action,
-        citations_json=json.dumps([item.model_dump() for item in result.citations], ensure_ascii=False),
+        policy_evidence_json=json.dumps(
+            [item.model_dump(mode="json") for item in result.policy_evidence], ensure_ascii=False
+        ),
         redactions_json=json.dumps([item.model_dump() for item in result.redactions], ensure_ascii=False),
     )
     locked_case.category = result.category.value
@@ -209,6 +211,10 @@ def apply_decision(session: Session, case: Case, request: DecisionRequest) -> De
     if request.action == "override":
         if request.category is None and request.priority is None:
             raise ValueError("Override requires a category or priority change")
+        category_changed = request.category is not None and request.category.value != locked_case.category
+        priority_changed = request.priority is not None and request.priority.value != locked_case.priority
+        if not category_changed and not priority_changed:
+            raise ValueError("Override must change category or priority")
         if request.category:
             locked_case.category = request.category.value
         if request.priority:

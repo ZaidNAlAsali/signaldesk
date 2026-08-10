@@ -2,7 +2,7 @@ from signaldesk.ai.demo import DemoAnalyzer
 from signaldesk.models import Case
 
 
-def test_demo_analysis_classifies_outage_and_cites_policy(db):
+def test_demo_analysis_classifies_outage_and_returns_policy_evidence(db):
     case = Case(
         reference="OPS-TEST-1",
         title="Public portal outage",
@@ -14,7 +14,9 @@ def test_demo_analysis_classifies_outage_and_cites_policy(db):
     assert result.category == "incident"
     assert result.priority == "high"
     assert result.risk_score >= 70
-    assert result.citations[0].policy_slug == "incident-test"
+    assert result.policy_evidence[0].source_id == "incident-test"
+    assert result.policy_evidence[0].source_language == "en"
+    assert len(result.policy_evidence[0].source_content_sha256) == 64
     assert result.provider == "demo-rules"
 
 
@@ -41,4 +43,5 @@ def test_arabic_service_request_prefers_arabic_service_policy(db):
     )
     result = DemoAnalyzer().analyze(case, db)
     assert result.category == "service"
-    assert result.citations[0].policy_slug == "service-test"
+    assert result.policy_evidence[0].source_id == "service-test"
+    assert result.policy_evidence[0].source_language == "ar"

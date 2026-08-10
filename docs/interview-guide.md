@@ -16,7 +16,7 @@ It makes the project runnable without a paid key, gives tests a stable oracle, a
 
 ### Why retrieve policies before calling the provider?
 
-The application owns the policy corpus and citation identifiers. Retrieval limits context size and prevents the provider from inventing citations. The model produces triage language, while the application attaches only locally retrieved evidence.
+The application owns the policy corpus and evidence identifiers. Retrieval limits context size, and the exact locally created evidence array is sent, persisted, and displayed. The provider schema cannot invent evidence, and its returned category does not trigger evidence recomputation.
 
 ### Why validate model output twice?
 
@@ -57,8 +57,8 @@ Always describe the 24-case result as a regression suite, not model accuracy. Al
 ## Useful walkthrough
 
 1. Open an untriaged English outage and run analysis.
-2. Explain the risk score, recommendation, and English incident citation.
-3. Show an Arabic access request and the RTL content plus Arabic least-privilege citation.
+2. Explain the risk score, recommendation, and English incident policy evidence.
+3. Show an Arabic access request and the RTL content plus Arabic least-privilege evidence.
 4. Approve one request, reject another, and override the Arabic request's priority.
 5. Open audit history and explain sequence, previous hash, current hash, and verification status.
 6. Point to deterministic mode, then the external-provider contract test and live synthetic smoke artifact.

@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class Category(StrEnum):
@@ -28,11 +28,13 @@ class CaseStatus(StrEnum):
     REJECTED = "rejected"
 
 
-class Citation(BaseModel):
-    policy_slug: str
-    policy_title: str
-    excerpt: str
-    score: float = Field(ge=0)
+class PolicyEvidence(BaseModel):
+    source_id: str = Field(min_length=1, max_length=80)
+    source_title: str = Field(min_length=1, max_length=180)
+    source_language: str = Field(pattern="^(en|ar)$")
+    source_content_sha256: str = Field(pattern="^[a-f0-9]{64}$")
+    excerpt: str = Field(min_length=1, max_length=220)
+    retrieval_score: float = Field(ge=0)
 
 
 class Redaction(BaseModel):
@@ -49,7 +51,7 @@ class AnalysisResult(BaseModel):
     confidence: float = Field(ge=0, le=1)
     rationale: str = Field(min_length=10, max_length=1000)
     recommended_action: str = Field(min_length=10, max_length=1000)
-    citations: list[Citation] = Field(default_factory=list)
+    policy_evidence: list[PolicyEvidence] = Field(default_factory=list)
     redactions: list[Redaction] = Field(default_factory=list)
 
 
@@ -115,9 +117,14 @@ class CaseRead(BaseModel):
 class DecisionRequest(BaseModel):
     action: str = Field(pattern="^(approve|override|reject)$")
     actor: str = Field(min_length=2, max_length=120)
-    note: str = Field(default="", max_length=1200)
+    note: str = Field(min_length=8, max_length=1200)
     category: Category | None = None
     priority: Priority | None = None
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def normalize_note(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
 
 
 class AnalyticsRead(BaseModel):
